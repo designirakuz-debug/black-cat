@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+  /* Токены дизайн-системы */
+  @font-face{font-family:Inter;font-weight:400;src:url(Inter-Regular.woff2)}
+  @font-face{font-family:Inter;font-weight:600;src:url(Inter-SemiBold.woff2)}
+  :root{--bg-white:#fff;--bg-base:#f0f0f0;--surface-dark:#000;--text-primary:#000;--text-secondary:#00000094;--text-on-dark:#fff;--accent-orange:#d42d00;
+    --radius-xl:16px;--radius-full:9999px;--space-050:4px;--space-075:6px;--space-100:8px;--space-150:12px;
+    --shadow-menu:8px 8px 10px #0000001a;--shadow-chip:6px 6px 7.5px #00000014}
+  *{box-sizing:border-box;margin:0;-webkit-user-select:none;cursor:default}
+  html,body{height:100%;background:transparent;overflow:hidden;font:400 12px/1.2 Inter,system-ui,sans-serif;color:var(--text-primary)}
+  :root{--cat-w:150px;--shift:0px;--tuck:0px;--w:232px;--lift:0px}
+  /* cat.js ищет эти элементы; здесь они не видны */
+  .stub{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .cat{position:absolute;left:calc(50% - var(--cat-w)/2)!important;bottom:calc(var(--cat-w)*-.1818 + 2px + var(--lift));width:var(--cat-w);aspect-ratio:220/200;overflow:visible;pointer-events:none;transition:bottom .35s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 1px rgba(255,255,255,.75))}
+  .cat .pose{pointer-events:auto}
+  .pill{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:none;align-items:center;gap:var(--space-100);height:28px;padding:0 var(--space-150);border-radius:var(--radius-full);background:var(--surface-dark);color:var(--text-on-dark);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:var(--shadow-chip),0 0 0 1px #ffffff4d}
+  .pill i{width:6px;height:6px;border-radius:50%;background:var(--accent-orange)}
+  .pill.rest i{background:var(--bg-white)}.pill.paused i{opacity:.5}
+  .bubble{position:absolute;left:calc(50% - var(--w)/2 + var(--shift));bottom:calc(var(--cat-w)*.74 + 12px + var(--lift) - var(--tuck));width:max-content;max-width:260px;padding:var(--space-150);border-radius:var(--radius-xl);background:var(--bg-white);box-shadow:var(--shadow-menu),0 0 0 1px #0000000f;opacity:0;visibility:hidden;transform:translateY(6px) scale(.96);transform-origin:50% 100%;transition:opacity .18s,transform .25s cubic-bezier(.2,1.4,.4,1),visibility 0s .2s}
+  .bubble.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .25s cubic-bezier(.2,1.4,.4,1)}
+  .bubble::after{content:"";position:absolute;bottom:-5px;left:calc(50% - 6px - var(--shift));width:12px;height:12px;background:var(--bg-white);transform:rotate(45deg);border-radius:2px}
+  .bubble h1{font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
+  .bubble p{margin-top:2px;line-height:1.35;color:var(--text-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .btns{display:flex;flex-wrap:wrap;gap:var(--space-075);margin-top:10px;position:relative;z-index:1}
+  button{font:400 12px/1 Inter,system-ui,sans-serif;height:28px;padding:0 10px;border:0;border-radius:var(--radius-full);background:var(--bg-base);color:var(--text-primary);white-space:nowrap}
+  button.main{background:var(--surface-dark);color:var(--text-on-dark);font-weight:600}
+  button:active{transform:scale(.96)}
+  button.hover{background-image:linear-gradient(#0000001a,#0000001a)}
+  button.main.hover{background-image:linear-gradient(180deg,#66666612 0%,#66666640 38%,#66666680 69%,#666666bf 100%)}
+  /* Оповещение крупнее обычного окна текстом и кнопками: его надо заметить издалека */
+  .bubble.alert{max-width:288px;padding:16px}
+  .alert h1{font-size:16px}
+  .alert p{font-size:14px;line-height:1.5}
+  .alert .btns{margin-top:12px}
+  .alert button{height:36px;font-size:14px;padding:0 14px}
+</style></head><body>
+<div class="stub" id="dock"><div id="player"><button id="music" aria-pressed="false"></button></div></div>
+<div class="bubble" id="bubble"><h1 id="title"></h1><p id="text"></p><div class="btns" id="btns"></div></div>
+<div class="pill" id="pill"><i></i><span id="time"></span></div>
+<svg class="cat" id="cat" viewBox="-110 -160 220 200" aria-hidden="true"><g id="cat-rig"><g id="cat-poses"></g><g id="cat-fx" font-family="Arial, sans-serif" font-weight="700"></g></g></svg>
+<script>
+  // Кот рисуется 30 раз в секунду вместо 60–120: глазу хватает, батарея целее.
+  const raf = window.requestAnimationFrame.bind(window); let lastFrame = 0;
+  window.requestAnimationFrame = cb => raf(function f(ms){ if (ms - lastFrame < 31) return raf(f); lastFrame = ms; cb(ms); });
+</script>
+<script src="cat.js"></script>
+<script>
+  const $ = id => document.getElementById(id), send = m => webkit.messageHandlers.app.postMessage(m);
+  const root = document.documentElement.style, cat = initBlackCat(), svg = $('cat');
+  let hot = false, over = null, timers = [];
+
+  const hop = () => svg.dispatchEvent(new MouseEvent('click'));
+
+  // Swift сообщает, где курсор: окно само не видит мышь, пока пропускает клики насквозь.
+  function mouse(x, y, moved) {
+    if (moved) dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }));
+    const e = document.elementFromPoint(x, y), now = !!(e && e.closest('.pose,.bubble.on,.pill'));
+    const b = e && e.closest('button');
+    if (b !== over) { over && over.classList.remove('hover'); (over = b) && b.classList.add('hover'); }
+    if (now !== hot) { hot = now; send({ hot }); }
+  }
+
+  svg.addEventListener('mousedown', e => { if (e.button === 0) send({ down: true }); });
+  addEventListener('contextmenu', e => { e.preventDefault(); send({ menu: true }); });
+  $('pill').onclick = () => send({ cmd: 'panel' });
+
+  function setTimer(s) {
+    $('pill').style.display = s.show ? 'flex' : 'none';
+    $('pill').className = 'pill ' + s.cls;
+    $('time').textContent = s.time;
+    root.setProperty('--lift', s.show ? '32px' : '0px');
+    root.setProperty('--tuck', s.show && s.cls !== 'rest' ? '12px' : '0px');   // с книгой кот ниже, окошко ближе к нему
+  }
+  // Окошко шириной по содержимому, по центру над котом; у края экрана сдвигается внутрь.
+  let room = [999, 999];
+  function fit() {
+    const w = $('bubble').offsetWidth, need = w / 2 + 10;
+    root.setProperty('--w', w + 'px');
+    root.setProperty('--shift', Math.max(0, need - room[0]) - Math.max(0, need - room[1]) + 'px');
+  }
+  function setLayout(w, left, right) { root.setProperty('--cat-w', w + 'px'); room = [left, right]; fit(); }
+  function setText(t) { $('text').textContent = t; fit(); }
+
+  function showBubble(b) {
+    timers.forEach(clearTimeout); timers = [];
+    $('title').textContent = b.title; $('text').textContent = b.text;
+    $('btns').replaceChildren(...b.buttons.map((x, i) => {
+      const el = document.createElement('button');
+      el.textContent = x.label; if (!i) el.className = 'main';
+      el.onclick = () => send({ cmd: x.cmd }); return el;
+    }));
+    $('bubble').className = b.alert ? 'bubble alert on' : 'bubble on';
+    fit();
+    if (b.alert) timers = [0, 1500, 3000].map(d => setTimeout(hop, d));
+  }
+  function hideBubble() { timers.forEach(clearTimeout); $('bubble').classList.remove('on'); }
+
+  send({ ready: true });
+</script></body></html>

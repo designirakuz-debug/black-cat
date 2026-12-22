@@ -1,0 +1,16 @@
+BLACK CAT FOR MAC
+
+1. Drag Black Cat into the Applications folder.
+2. Open Black Cat from Applications. Your Mac will say it can't check
+   the app. That is expected. Close the message (do not move it to Trash).
+3. Open System Settings, then Privacy & Security. Scroll down and click
+   Open Anyway. Confirm with your password.
+
+You only do this once.
+
+Why the message? This is a small free app, and it is not notarized
+by Apple. Only open it if you trust where you got it.
+
+The cat sits at the bottom right of your desktop, under your windows.
+While the timer runs, it stays on top of your windows: drag it wherever
+it is not in the way. Click the cat to start. Right-click it for settings.

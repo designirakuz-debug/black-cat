@@ -1,0 +1,10 @@
+# Only these files go to GitHub
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/release.sh
+!/src
+!/packaging
+!/docs
+.DS_Store
