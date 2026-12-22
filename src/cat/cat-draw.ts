@@ -69,9 +69,9 @@ const blob = (p: Element, d: string) => el('path', { d, fill: INK }, p);
 export type TailDef = { x: number; y: number; a: number; c: number; ck: number; n: number; len: number; w: number };
 export type HeadDef = { x: number; y: number; s: number; turn?: number; rot?: number; closed?: number };
 export type Animate = (t: number, busy: boolean) => void;
-/* front: things drawn over the head (laptop, book, paws). Returns what moves on every frame. */
+/* front: things drawn over the head (book, paws). Returns what moves on every frame. */
 export type PoseDef = { head: HeadDef | null; tail: TailDef; draw: (p: Element) => void; front?: (p: Element, head: Element) => Animate };
-export type PoseName = "sit" | "stand" | "hunt" | "loaf" | "sleep" | "jump" | "peek" | "laptop" | "book";
+export type PoseName = "sit" | "stand" | "hunt" | "loaf" | "sleep" | "jump" | "book";
 export const POSES: Record<PoseName, PoseDef> = {
   sit: {   // 3/4 sit: tall pear body, haunch bulge, tail along the ground curling up
     head: { x: 2, y: -96, s: 1, turn: 0.35, rot: 3 },
@@ -119,38 +119,6 @@ export const POSES: Record<PoseName, PoseDef> = {
       leg(p, 19, -22, 23, -12, 13.5); leg(p, 6, -20, 7, -10, 13.5);
       leg(p, -21, -22, -26, -12, 14); leg(p, -8, -20, -9, -10, 14);
       blob(p, 'M-45,-50 C-47,-77 -22,-89 2,-89 C29,-89 49,-75 47,-48 C45,-25 25,-15 0,-15 C-25,-15 -43,-27 -45,-50Z');
-    },
-  },
-  peek: {   // menu open: stands on four legs, head hangs low over the front to look at the menu
-    head: { x: 36, y: -50, s: 1, turn: 0.1, rot: 7 },
-    tail: { x: -52, y: -58, a: -1.95, c: 0.05, ck: 0.16, n: 12, len: 6.8, w: 11 },
-    draw(p) {
-      leg(p, -48, -30, -48, -6, 13); leg(p, -34, -30, -34, -6, 13);
-      leg(p, 12, -30, 13, -6, 13); leg(p, 26, -30, 28, -6, 13);
-      blob(p, 'M-52,-24 C-66,-32 -66,-66 -48,-74 C-24,-82 8,-78 26,-68 C42,-58 46,-34 36,-24 C18,-16 -36,-16 -52,-24Z');
-    },
-  },
-  laptop: {   // side-on at a small laptop, glasses on, both paws typing
-    head: { x: -22, y: -92, s: 1, turn: 0.5, rot: 5 },
-    tail: { x: -62, y: -6, a: 3.05, c: 0.04, ck: 0.36, n: 9, len: 6.4, w: 11 },
-    draw(p) {
-      blob(p, 'M-48,-74 C-56,-60 -72,-44 -72,-22 C-72,-6 -64,0 -52,0 L-8,0 C4,0 8,-7 6,-18 C4,-38 0,-58 -2,-74Z');
-    },
-    front(p, head) {
-      const gl = el('g', { fill: 'none', stroke: '#f4f1ea', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, head.querySelector('.face')!);
-      el('circle', { cx: -18, cy: 2, r: 14 }, gl); el('circle', { cx: 18, cy: 2, r: 14 }, gl); el('path', { d: 'M-4,0 Q0,-3 4,0' }, gl);
-      const glow = el('path', { d: 'M82,-56 L68,-8 L25,-58 L26,-94Z', fill: '#fff6d6', opacity: 0.2 }, p);
-      const far = el('path', { stroke: '#2b2b2f', 'stroke-width': 10.5, 'stroke-linecap': 'round', fill: 'none' }, p);
-      el('path', { d: 'M12,-3.5 L70,-3.5', stroke: '#aeb4bd', 'stroke-width': 7, 'stroke-linecap': 'round' }, p);
-      el('path', { d: 'M71,-5 L86,-56', stroke: '#c9ced6', 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
-      el('path', { d: 'M67.5,-9 L81.5,-55', stroke: '#fff3c4', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, p);
-      const near = el('path', { stroke: INK, 'stroke-width': 11.5, 'stroke-linecap': 'round', fill: 'none' }, p);
-      return (t, busy) => {
-        const tap = (o: number) => busy ? 7 * Math.max(0, Math.sin(t * 17 + o)) : 0, slide = busy ? 3 * Math.sin(t * 2.3) : 0;
-        far.setAttribute('d', `M2,-38 Q24,-36 ${46 + slide},${-13 - tap(Math.PI)}`);
-        near.setAttribute('d', `M-14,-40 Q8,-26 ${30 + slide},${-13 - tap(0)}`);
-        glow.setAttribute('opacity', (0.2 + 0.04 * Math.sin(t * 3)).toFixed(3));
-      };
     },
   },
   book: {   // peeks over an open book, reads line by line and turns a page

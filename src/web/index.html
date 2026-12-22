@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <style>
-  /* Токены дизайн-системы */
+  /* Design system tokens */
   @font-face{font-family:Inter;font-weight:400;src:url(Inter-Regular.woff2)}
   @font-face{font-family:Inter;font-weight:600;src:url(Inter-SemiBold.woff2)}
   :root{--bg-white:#fff;--bg-base:#f0f0f0;--surface-dark:#000;--text-primary:#000;--text-secondary:#00000094;--text-on-dark:#fff;--accent-orange:#d42d00;
@@ -10,8 +10,6 @@
   *{box-sizing:border-box;margin:0;-webkit-user-select:none;cursor:default}
   html,body{height:100%;background:transparent;overflow:hidden;font:400 12px/1.2 Inter,system-ui,sans-serif;color:var(--text-primary)}
   :root{--cat-w:150px;--shift:0px;--tuck:0px;--w:232px;--lift:0px}
-  /* cat.js ищет эти элементы; здесь они не видны */
-  .stub{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
   .cat{position:absolute;left:calc(50% - var(--cat-w)/2)!important;bottom:calc(var(--cat-w)*-.1818 + 2px + var(--lift));width:var(--cat-w);aspect-ratio:220/200;overflow:visible;pointer-events:none;transition:bottom .35s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 1px rgba(255,255,255,.75))}
   .cat .pose{pointer-events:auto}
   .pill{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);display:none;align-items:center;gap:var(--space-100);height:28px;padding:0 var(--space-150);border-radius:var(--radius-full);background:var(--surface-dark);color:var(--text-on-dark);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:var(--shadow-chip),0 0 0 1px #ffffff4d}
@@ -28,19 +26,18 @@
   button:active{transform:scale(.96)}
   button.hover{background-image:linear-gradient(#0000001a,#0000001a)}
   button.main.hover{background-image:linear-gradient(180deg,#66666612 0%,#66666640 38%,#66666680 69%,#666666bf 100%)}
-  /* Оповещение крупнее обычного окна текстом и кнопками: его надо заметить издалека */
+  /* An alert has bigger text and buttons than the usual bubble: it must be noticed from afar */
   .bubble.alert{max-width:288px;padding:16px}
   .alert h1{font-size:16px}
   .alert p{font-size:14px;line-height:1.5}
   .alert .btns{margin-top:12px}
   .alert button{height:36px;font-size:14px;padding:0 14px}
 </style></head><body>
-<div class="stub" id="dock"><div id="player"><button id="music" aria-pressed="false"></button></div></div>
 <div class="bubble" id="bubble"><h1 id="title"></h1><p id="text"></p><div class="btns" id="btns"></div></div>
 <div class="pill" id="pill"><i></i><span id="time"></span></div>
 <svg class="cat" id="cat" viewBox="-110 -160 220 200" aria-hidden="true"><g id="cat-rig"><g id="cat-poses"></g><g id="cat-fx" font-family="Arial, sans-serif" font-weight="700"></g></g></svg>
 <script>
-  // Кот рисуется 30 раз в секунду вместо 60–120: глазу хватает, батарея целее.
+  // The cat is drawn 30 times a second instead of 60-120: enough for the eye, easier on the battery.
   const raf = window.requestAnimationFrame.bind(window); let lastFrame = 0;
   window.requestAnimationFrame = cb => raf(function f(ms){ if (ms - lastFrame < 31) return raf(f); lastFrame = ms; cb(ms); });
 </script>
@@ -52,7 +49,7 @@
 
   const hop = () => svg.dispatchEvent(new MouseEvent('click'));
 
-  // Swift сообщает, где курсор: окно само не видит мышь, пока пропускает клики насквозь.
+  // Swift reports the cursor position: the window cannot see the mouse while it lets clicks through.
   function mouse(x, y, moved) {
     if (moved) dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }));
     const e = document.elementFromPoint(x, y), now = !!(e && e.closest('.pose,.bubble.on,.pill'));
@@ -70,9 +67,9 @@
     $('pill').className = 'pill ' + s.cls;
     $('time').textContent = s.time;
     root.setProperty('--lift', s.show ? '32px' : '0px');
-    root.setProperty('--tuck', s.show && s.cls !== 'rest' ? '12px' : '0px');   // с книгой кот ниже, окошко ближе к нему
+    root.setProperty('--tuck', s.show && s.cls !== 'rest' ? '12px' : '0px');   // with the book the cat is lower, so the bubble sits closer
   }
-  // Окошко шириной по содержимому, по центру над котом; у края экрана сдвигается внутрь.
+  // The bubble is as wide as its content, centred over the cat; near a screen edge it shifts inwards.
   let room = [999, 999];
   function fit() {
     const w = $('bubble').offsetWidth, need = w / 2 + 10;

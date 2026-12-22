@@ -2,7 +2,7 @@
 # Builds dist/Black Cat.app (Apple Silicon + Intel) and dist/BlackCat-<version>.dmg
 set -e
 cd "${0:A:h}"
-VERSION=1.0
+VERSION=1.0.1
 MIN=13.0
 NAME="Black Cat"
 T=$(mktemp -d); A="$T/dmg/$NAME.app"

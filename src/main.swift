@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import WebKit
 
-/// Одно оповещение. Помодоро, почта и календарь показываются одинаково, через `Cat.notify`.
+/// One alert. Alerts are shown through `Cat.notify`.
 struct Alert {
     struct Button { let label: String; let cmd: String }
     let title: String, text: String, buttons: [Button]
@@ -10,7 +10,7 @@ struct Alert {
 
 final class CatPanel: NSPanel {
     override var canBecomeKey: Bool { false }
-    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }   // кот может сидеть у самого края
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }   // the cat may sit right at the edge
 }
 final class CatWebView: WKWebView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -24,7 +24,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     var panel: CatPanel!, web: CatWebView!, status: NSStatusItem!
     var ready = false
 
-    // MARK: запуск
+    // MARK: launch
 
     func applicationDidFinishLaunching(_ n: Notification) {
         store.register(defaults: ["work": 45, "rest": 15, "cat": 150, "sound": true, "secondsPerMinute": 60])
@@ -53,14 +53,14 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize(for: .regular), weight: .regular)
         status.button?.image = NSImage(systemSymbolName: "cat.fill", accessibilityDescription: "Black cat")
-            ?? NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "Black cat")   // на старых macOS значка кота нет
+            ?? NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "Black cat")   // older macOS has no cat symbol
         let menu = NSMenu(); menu.delegate = self
         status.menu = menu
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.restorePosition()
         }
-        // Клик мимо окошка закрывает его. Оповещение так не закрыть: в нём нужно выбрать действие.
+        // A click outside closes the bubble. An alert stays until you pick an action.
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.clickedOutside() }
         let fast = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.trackMouse() }
         let slow = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
@@ -73,12 +73,12 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         web.evaluateJavaScript("\(fn)(...\(s)); 0")
     }
 
-    // MARK: окно
+    // MARK: window
 
-    /// Обычно кот живёт на рабочем столе, под окнами. Пока идёт работа, он поверх окон. Во время оповещения он поверх всего, даже полноэкранного видео.
+    /// The cat normally lives on the desktop, under windows. During work it stays above windows. During an alert it is above everything, even full-screen video.
     func applyLevel() {
         panel.level = current != nil ? .screenSaver : phase == .work ? .statusBar : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]   // не менять на ходу: иначе окно не всегда появляется над полноэкранным видео
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]   // do not change on the fly: the window may then fail to appear over full-screen video
         panel.orderFrontRegardless()
     }
 
@@ -90,7 +90,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         }
     }
 
-    /// Точка, где кот сидит: середина нижнего края окна.
+    /// Where the cat sits: the middle of the bottom edge of the window.
     var seat: NSPoint { NSPoint(x: panel.frame.midX, y: panel.frame.minY) }
 
     func place(_ p: NSPoint) {
@@ -98,12 +98,12 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         guard let screen = screens.first(where: { $0.frame.insetBy(dx: -1, dy: -1).contains(p) }) ?? NSScreen.main ?? screens.first else { return }
         let v = screen.visibleFrame, w = store.double(forKey: "cat"), half = w / 2
         let x = min(max(p.x, v.minX + half), v.maxX - half)
-        let y = min(max(p.y, v.minY), max(v.minY, v.maxY - w * 0.74 - 210))   // сверху остаётся место для сообщения
+        let y = min(max(p.y, v.minY), max(v.minY, v.maxY - w * 0.74 - 210))   // leave room for the bubble above
         panel.setFrame(NSRect(x: x - size.width / 2, y: y, width: size.width, height: size.height), display: true)
         js("setLayout", w, x - v.minX, v.maxX - x)
     }
 
-    // MARK: мышь
+    // MARK: mouse
 
     var lastMouse = NSPoint.zero, idleTicks = 0
     var drag: (start: NSPoint, seat: NSPoint, moved: Bool)?
@@ -125,7 +125,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         let moved = m != lastMouse
         lastMouse = m
         idleTicks = moved ? 0 : idleTicks + 1
-        // Мышь стоит: проверяем реже, вдруг под ней появилось сообщение.
+        // Mouse is still: check less often, in case a bubble appeared under it.
         guard moved || idleTicks % 6 == 0, panel.frame.insetBy(dx: -60, dy: -60).contains(m) || !panel.ignoresMouseEvents else { return }
         js("mouse", m.x - panel.frame.minX, panel.frame.maxY - m.y, moved)
     }
@@ -142,7 +142,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         if let cmd = b["cmd"] as? String { run(cmd) }
     }
 
-    // MARK: оповещения
+    // MARK: alerts
 
     var current: Alert?, queue: [Alert] = [], home: NSPoint?
     var panelOpen = false, shownAt = Date(), rings = 0
@@ -163,7 +163,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         }
         let a = queue.removeFirst()
         current = a; panelOpen = false; shownAt = Date(); rings = 1
-        // Кот приходит на тот экран, где сейчас курсор.
+        // The cat comes to the screen the cursor is on.
         let m = NSEvent.mouseLocation
         if home == nil, let s = NSScreen.screens.first(where: { $0.frame.contains(m) }), !s.frame.contains(NSPoint(x: seat.x, y: seat.y + 1)) {
             home = seat
@@ -179,12 +179,12 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     }
     func ring() { if store.bool(forKey: "sound") { NSSound(named: "Glass")?.play() } }
 
-    // MARK: помодоро
+    // MARK: pomodoro
 
     var phase = Phase.idle, end = Date(), paused: TimeInterval?, done = 0, total: TimeInterval = 0
-    var minute: Double { store.double(forKey: "secondsPerMinute") }   // для проверки можно ускорить время
+    var minute: Double { store.double(forKey: "secondsPerMinute") }   // time can be sped up for testing
     var workMin: Int { store.integer(forKey: "work") }
-    /// Каждый четвёртый перерыв не короче 15 минут.
+    /// Every fourth break is at least 15 minutes.
     var restMin: Int { let r = store.integer(forKey: "rest"); return done > 0 && done % 4 == 0 ? max(r, 15) : r }
     var remain: TimeInterval { max(0, paused ?? end.timeIntervalSinceNow) }
     var clock: String { let s = Int(remain.rounded(.up)); return String(format: "%02d:%02d", s / 60, s % 60) }
@@ -195,13 +195,13 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         pushTimer()
     }
 
-    /// Таймер переживает перезапуск кота.
+    /// The timer survives a restart of the app.
     func saveTimer() {
         store.set(["phase": phase.rawValue, "end": end, "paused": paused ?? -1, "done": done, "total": total] as [String: Any], forKey: "timer")
     }
     func restoreTimer() {
         guard let d = store.dictionary(forKey: "timer"), let p = Phase(rawValue: d["phase"] as? String ?? ""), let e = d["end"] as? Date,
-              e.timeIntervalSinceNow > -3600 else { return }   // старше часа уже неважно
+              e.timeIntervalSinceNow > -3600 else { return }   // older than an hour no longer matters
         let left = d["paused"] as? Double ?? -1
         phase = p; end = e; paused = left >= 0 ? left : nil; done = d["done"] as? Int ?? 0
         total = d["total"] as? Double ?? Double(workMin) * minute
@@ -221,7 +221,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
                              buttons: [.init(label: "Focus \(workMin) min", cmd: "work"), .init(label: "Finish", cmd: "stop")]))
             }
         }
-        // Оповещение не заметили: ещё два звонка с интервалом в минуту.
+        // Alert not noticed: two more rings, a minute apart.
         if current != nil, rings < 3, Date().timeIntervalSince(shownAt) > Double(rings) * 60 { rings += 1; ring() }
         pushTimer()
     }
@@ -232,16 +232,16 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         let key = "\(phase)\(cls)\(clock)\(ready)"
         guard key != lastPill else { return }
         lastPill = key
-        // Кота может не быть видно под окнами, поэтому время есть и вверху экрана.
+        // The cat may be hidden under windows, so the time is in the menu bar too.
         status.button?.imagePosition = .imageLeading
         setStatusTitle(phase == .idle ? "" : " " + clock)
-        // Пока идёт работа, кот читает книгу; на паузе поднимает глаза; на перерыве отдыхает.
+        // During work the cat reads; when paused it looks up; on a break it rests.
         if (phase == .work) != wasWorking { wasWorking = phase == .work; applyLevel() }
         js("cat.setWork", phase == .work ? "book" : NSNull(), paused != nil)
         js("setTimer", ["show": phase != .idle, "time": clock, "cls": cls] as [String: Any])
         if panelOpen, phase != .idle { js("setText", panelText) }
     }
-    // Ширина значка в строке меню постоянная, пока идёт таймер: измеряется один раз по образцу «00:00».
+    // The menu bar item keeps a fixed width while the timer runs, measured once from "00:00".
     lazy var statusWidth: CGFloat = {
         guard let b = status.button else { return NSStatusItem.variableLength }
         let old = b.title; b.title = " 00:00"
@@ -254,7 +254,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     }
     var panelText: String { "\(clock) left." }
 
-    /// Окошко по клику на кота.
+    /// The bubble shown when the cat is clicked.
     func togglePanel() {
         if panelOpen { panelOpen = false; js("hideBubble") } else { openPanel() }
     }
@@ -290,7 +290,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         if current != nil { nextAlert() } else { panelOpen = false; js("hideBubble") }
     }
 
-    // MARK: меню (правый клик по коту или значок вверху экрана)
+    // MARK: menu (right-click the cat, or the menu bar icon)
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
