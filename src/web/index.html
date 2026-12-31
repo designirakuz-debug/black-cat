@@ -31,6 +31,13 @@
   button.icon{width:44px;height:44px;padding:0}
   button.icon svg{width:44px;height:44px;fill:currentColor;display:block}
   button.icon.hover{background:var(--accent-orange);color:var(--text-on-dark)}
+  /* Running or paused: button, text, button */
+  .bubble.sides{display:grid;grid-template-columns:44px minmax(76px,auto) 44px;column-gap:14px;align-content:center;align-items:center;max-width:264px;text-align:center}
+  .sides h1{grid-area:1/2;white-space:nowrap}
+  .sides p{grid-area:2/2;-webkit-line-clamp:4}
+  .sides .btns{display:contents}
+  .sides button{grid-area:1/1/3/2;position:relative;z-index:1}
+  .sides button+button{grid-area:1/3/3/4}
   /* An alert has bigger text and buttons than the usual bubble: it must be noticed from afar */
   .bubble.alert{max-width:288px;padding:16px}
   .alert h1{font-size:16px}
@@ -107,7 +114,8 @@
       else el.textContent = x.label;
       el.onclick = () => send({ cmd: x.cmd }); return el;
     }));
-    $('bubble').className = b.alert ? 'bubble alert on' : 'bubble on';
+    const sides = !b.alert && b.buttons.length === 2 && b.buttons.every(x => ICONS[x.icon]);
+    $('bubble').className = 'bubble on' + (b.alert ? ' alert' : '') + (sides ? ' sides' : '');
     fit();
     if (b.alert) timers = [0, 1500, 3000].map(d => setTimeout(hop, d));
   }
