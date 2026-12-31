@@ -18,6 +18,8 @@ A black cat that lives on your Mac desktop and keeps you focused. It is a pomodo
 
 Click the cat to start, pause or stop. Drag it anywhere. Right-click it (or use the icon in the menu bar) to change the timer to 25/5 or 50/10, the cat size, the sound, or to open it at login.
 
+Turn on **Healthy breaks** in its submenu, and the cat gives you one small thing to do on each break: a plank, crunches, a glass of water, jump rope, squats, a stretch, eye exercises or fresh air. Each one has its own switch.
+
 No account and no tracking. It works offline.
 
 ## Install
@@ -48,4 +50,4 @@ npx esbuild src/cat/entry.ts --bundle --format=iife --target=es2019 --outfile=sr
 
 ## License
 
-The code is under the [MIT License](LICENSE). The cat (its drawings, animations and icon) is © ira.kuz, all rights reserved: please don't reuse it in other products. The Inter font is under the [SIL Open Font License](src/web/Inter-LICENSE.txt).
+The code is under the [MIT License](LICENSE). The cat (its drawings, animations and icon) is © ira.kuz, all rights reserved: please don't reuse it in other products. The purr is a real cat: [recording 0436 from BigSoundBank](https://bigsoundbank.com/cat-purr-s0436.html), CC0. The Inter font is under the [SIL Open Font License](src/web/Inter-LICENSE.txt).

@@ -19,13 +19,18 @@
   .bubble.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .25s cubic-bezier(.2,1.4,.4,1)}
   .bubble::after{content:"";position:absolute;bottom:-5px;left:calc(50% - 6px - var(--shift));width:12px;height:12px;background:var(--bg-white);transform:rotate(45deg);border-radius:2px}
   .bubble h1{font-size:14px;line-height:1.5;font-weight:600;overflow-wrap:anywhere}
-  .bubble p{margin-top:2px;line-height:1.35;color:var(--text-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .bubble p{margin-top:2px;white-space:pre-line;line-height:1.35;color:var(--text-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .btns{display:flex;flex-wrap:wrap;gap:var(--space-075);margin-top:10px;position:relative;z-index:1}
   button{font:400 12px/1 Inter,system-ui,sans-serif;height:28px;padding:0 10px;border:0;border-radius:var(--radius-full);background:var(--bg-base);color:var(--text-primary);white-space:nowrap}
+  .btns button:only-child{flex:1}   /* a single button fills the bubble */
   button.main{background:var(--surface-dark);color:var(--text-on-dark);font-weight:600}
   button:active{transform:scale(.96)}
   button.hover{background-image:linear-gradient(#0000001a,#0000001a)}
   button.main.hover{background-image:linear-gradient(180deg,#66666612 0%,#66666640 38%,#66666680 69%,#666666bf 100%)}
+  /* Icon buttons: "Music Icon" from the design system, 44 px; orange on hover, like its Icon Button */
+  button.icon{width:44px;height:44px;padding:0}
+  button.icon svg{width:44px;height:44px;fill:currentColor;display:block}
+  button.icon.hover{background:var(--accent-orange);color:var(--text-on-dark)}
   /* An alert has bigger text and buttons than the usual bubble: it must be noticed from afar */
   .bubble.alert{max-width:288px;padding:16px}
   .alert h1{font-size:16px}
@@ -79,12 +84,27 @@
   function setLayout(w, left, right) { root.setProperty('--cat-w', w + 'px'); room = [left, right]; fit(); }
   function setText(t) { $('text').textContent = t; fit(); }
 
+  // play and pause are the exact shapes of "Music Icon" (44 x 44); stop is drawn to match them
+  const ICONS = {
+    play: ['M6.09688 1.89944C6.45862 1.13864 7.54138 1.13863 7.90311 1.89944L12.3825 11.3206C12.698 11.9842 12.2142 12.75 11.4794 12.75L2.52057 12.75C1.78582 12.75 1.30195 11.9842 1.61745 11.3206Z', 'matrix(0 1 -1 0 30.5 15)'],
+    pause: ['M16 17.5a2 2 0 0 1 4 0v9a2 2 0 0 1-4 0ZM24 17.5a2 2 0 0 1 4 0v9a2 2 0 0 1-4 0Z'],
+    stop: ['M17.5 15.5h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'],
+  };
+  function icon(name) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 44 44'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[name][0]);
+    if (ICONS[name][1]) p.setAttribute('transform', ICONS[name][1]);
+    s.append(p); return s;
+  }
+
   function showBubble(b) {
     timers.forEach(clearTimeout); timers = [];
     $('title').textContent = b.title; $('text').textContent = b.text;
     $('btns').replaceChildren(...b.buttons.map((x, i) => {
       const el = document.createElement('button');
-      el.textContent = x.label; if (!i) el.className = 'main';
+      if (!i) el.className = 'main';
+      if (ICONS[x.icon]) { el.classList.add('icon'); el.append(icon(x.icon)); el.ariaLabel = el.title = x.label; }
+      else el.textContent = x.label;
       el.onclick = () => send({ cmd: x.cmd }); return el;
     }));
     $('bubble').className = b.alert ? 'bubble alert on' : 'bubble on';

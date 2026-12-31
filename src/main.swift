@@ -4,7 +4,7 @@ import WebKit
 
 /// One alert. Alerts are shown through `Cat.notify`.
 struct Alert {
-    struct Button { let label: String; let cmd: String }
+    struct Button { let label: String; let cmd: String; var icon = "" }   // with an icon, the label is only for VoiceOver
     let title: String, text: String, buttons: [Button]
 }
 
@@ -14,6 +14,57 @@ final class CatPanel: NSPanel {
 }
 final class CatWebView: WKWebView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Apple has no plank symbol, so this one is drawn here: a person on their forearms, seen from the side.
+func plankIcon(_ ink: NSColor) -> NSImage {
+    NSImage(size: NSSize(width: 20, height: 14), flipped: true) { _ in
+        ink.setStroke(); ink.setFill()
+        NSBezierPath(ovalIn: NSRect(x: 0.5, y: 2, width: 4.2, height: 4.2)).fill()
+        func line(_ width: CGFloat, _ points: [NSPoint]) {
+            let p = NSBezierPath(); p.lineWidth = width; p.lineCapStyle = .round; p.lineJoinStyle = .round
+            p.move(to: points[0]); points.dropFirst().forEach { p.line(to: $0) }; p.stroke()
+        }
+        line(2.8, [NSPoint(x: 6, y: 6), NSPoint(x: 12, y: 8)])                              // back
+        line(2.0, [NSPoint(x: 12, y: 8), NSPoint(x: 18.6, y: 11.4)])                        // legs
+        line(1.8, [NSPoint(x: 6, y: 6.5), NSPoint(x: 6, y: 11.8), NSPoint(x: 1.6, y: 11.8)]) // arm on the floor
+        return true
+    }
+}
+
+/// A menu row with a switch on the right. The menu stays open, so you see it flip.
+final class ToggleRow: NSView {
+    let title: String, symbol: String, flip: () -> Bool
+    var on: Bool
+    init(_ title: String, _ symbol: String, on: Bool, flip: @escaping () -> Bool) {
+        self.title = title; self.symbol = symbol; self.on = on; self.flip = flip
+        let w = (title as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width
+        super.init(frame: NSRect(x: 0, y: 0, width: ceil(w) + 100, height: 24))
+        autoresizingMask = .width
+        setAccessibilityElement(true); setAccessibilityRole(.checkBox); setAccessibilityLabel(title); setAccessibilityValue(on)
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+    override func draw(_ dirty: NSRect) {
+        let hot = enclosingMenuItem?.isHighlighted ?? false, ink: NSColor = hot ? .white : .labelColor
+        if hot { NSColor.selectedContentBackgroundColor.setFill(); NSBezierPath(roundedRect: bounds.insetBy(dx: 5, dy: 0), xRadius: 8, yRadius: 8).fill() }
+        let image = symbol == "plank" ? plankIcon(ink) : NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular).applying(.init(paletteColors: [ink])))
+        if let i = image {
+            i.draw(in: NSRect(x: 24 - i.size.width / 2, y: 12 - i.size.height / 2, width: i.size.width, height: i.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        }
+        let f = NSFont.menuFont(ofSize: 0)
+        (title as NSString).draw(at: NSPoint(x: 39, y: (24 - ceil(f.ascender - f.descender)) / 2), withAttributes: [.font: f, .foregroundColor: ink])
+        // The switch: 32 x 18, black when on (the brand colour), grey when off.
+        let t = NSRect(x: bounds.width - 46, y: 3, width: 32, height: 18)
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        (on ? (dark ? NSColor(red: 0.83, green: 0.18, blue: 0, alpha: 1) : .black) : NSColor.gray.withAlphaComponent(0.35)).setFill()
+        let track = NSBezierPath(roundedRect: t, xRadius: 9, yRadius: 9); track.fill()
+        if hot { NSColor.white.setStroke(); track.stroke() }
+        NSColor.white.setFill(); NSBezierPath(ovalIn: NSRect(x: on ? t.maxX - 16 : t.minX + 2, y: 5, width: 14, height: 14)).fill()
+    }
+    @objc func press() { _ = accessibilityPerformPress() }
+    override func mouseUp(with e: NSEvent) { press() }
+    override func accessibilityPerformPress() -> Bool { on = flip(); setAccessibilityValue(on); needsDisplay = true; return true }
 }
 
 final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenuDelegate {
@@ -175,9 +226,11 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     }
 
     func show(_ a: Alert, alert: Bool) {
-        js("showBubble", ["title": a.title, "text": a.text, "alert": alert, "buttons": a.buttons.map { ["label": $0.label, "cmd": $0.cmd] }] as [String: Any])
+        js("showBubble", ["title": a.title, "text": a.text, "alert": alert, "buttons": a.buttons.map { ["label": $0.label, "cmd": $0.cmd, "icon": $0.icon] }] as [String: Any])
     }
-    func ring() { if store.bool(forKey: "sound") { NSSound(named: "Glass")?.play() } }
+    /// A soft harp (web/alert.m4a, made for this app): work is done, the break is over, or a test alert.
+    lazy var chime = Bundle.main.url(forResource: "alert", withExtension: "m4a", subdirectory: "web").flatMap { NSSound(contentsOf: $0, byReference: true) }
+    func ring() { if store.bool(forKey: "sound") { chime?.stop(); chime?.play() } }
 
     // MARK: pomodoro
 
@@ -188,6 +241,25 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     var restMin: Int { let r = store.integer(forKey: "rest"); return done > 0 && done % 4 == 0 ? max(r, 15) : r }
     var remain: TimeInterval { max(0, paused ?? end.timeIntervalSinceNow) }
     var clock: String { let s = Int(remain.rounded(.up)); return String(format: "%02d:%02d", s / 60, s % 60) }
+
+    /// Healthy breaks (off by default): every break comes with one small thing to do, in turn. Each one can be switched off.
+    let ideas: [(name: String, symbol: String, text: String)] = [
+        ("Plank", "plank", "Hold a plank for 1 minute."),
+        ("Abs", "figure.core.training", "Do 15 crunches."),
+        ("Water", "drop", "Drink a glass of water."),
+        ("Jump rope", "figure.jumprope", "Jump rope for 2 minutes."),
+        ("Squats", "figure.strengthtraining.functional", "Do 15 squats."),
+        ("Stretch", "figure.flexibility", "Stretch your neck and back."),
+        ("Eye exercises", "eye", "Do some eye exercises."),
+        ("Fresh air", "wind", "Open a window for fresh air."),
+    ]
+    var skipped: [String] { store.stringArray(forKey: "skip") ?? [] }
+    /// The first switched-on idea at or after `start`, wrapping around. Nil when all are off.
+    func ideaIndex(from start: Int) -> Int? {
+        let off = skipped
+        return ideas.indices.map { (start + $0) % ideas.count }.first { !off.contains(ideas[$0].name) }
+    }
+    var idea: String? { store.bool(forKey: "healthy") ? ideaIndex(from: store.integer(forKey: "idea")).map { ideas[$0].text } : nil }
 
     func start(_ p: Phase, minutes: Int) {
         phase = p; paused = nil; total = Double(minutes) * minute; end = Date().addingTimeInterval(total)
@@ -214,7 +286,8 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
             defer { saveTimer() }
             if was == .work {
                 done += 1
-                notify(Alert(title: "Great work!", text: "\(Int((total / minute).rounded())) minutes done. Time to stretch.",
+                store.set(ideaIndex(from: store.integer(forKey: "idea") + 1) ?? 0, forKey: "idea")
+                notify(Alert(title: "Great work!", text: "\(Int((total / minute).rounded())) minutes done.\n\(idea ?? "Time to stretch.")",
                              buttons: [.init(label: "\(restMin) min break", cmd: "rest"), .init(label: "5 more min", cmd: "extend")]))
             } else {
                 notify(Alert(title: "Break's over", text: "Purr. Another round?",
@@ -252,11 +325,16 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         status.length = t.isEmpty ? NSStatusItem.variableLength : statusWidth
         status.button?.title = t
     }
-    var panelText: String { "\(clock) left." }
+    var panelText: String { "\(clock) left." + (phase == .rest ? idea.map { "\n" + $0 } ?? "" : "") }
 
     /// The bubble shown when the cat is clicked.
+    /// A real cat's purr (web/purr.m4a: Big Sound Bank #0436, CC0), played when you click the cat.
+    lazy var purr = Bundle.main.url(forResource: "purr", withExtension: "m4a", subdirectory: "web").flatMap { NSSound(contentsOf: $0, byReference: true) }
     func togglePanel() {
-        if panelOpen { panelOpen = false; js("hideBubble") } else { openPanel() }
+        if panelOpen { panelOpen = false; js("hideBubble") } else {
+            openPanel()
+            if panelOpen && store.bool(forKey: "sound") { purr?.stop(); purr?.play() }
+        }
     }
     func clickedOutside() {
         guard panelOpen, current == nil else { return }
@@ -270,7 +348,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
                        buttons: [.init(label: "Start", cmd: "work")]), alert: false)
         } else {
             show(Alert(title: paused != nil ? "Paused" : phase == .work ? "Focusing" : "On a break", text: panelText,
-                       buttons: [.init(label: paused == nil ? "Pause" : "Resume", cmd: "pause"), .init(label: "Stop", cmd: "stop")]), alert: false)
+                       buttons: [.init(label: paused == nil ? "Pause" : "Resume", cmd: "pause", icon: paused == nil ? "pause" : "play"), .init(label: "Stop", cmd: "stop", icon: "stop")]), alert: false)
         }
     }
 
@@ -294,43 +372,68 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        func add(_ title: String, _ to: NSMenu, on: Bool = false, _ action: @escaping () -> Void) {
+        func icon(_ name: String) -> NSImage? { name.isEmpty ? nil : NSImage(systemSymbolName: name, accessibilityDescription: nil) }
+        func add(_ title: String, _ to: NSMenu, _ symbol: String = "", on: Bool = false, _ action: @escaping () -> Void) {
             let i = NSMenuItem(title: title, action: #selector(pickItem(_:)), keyEquivalent: "")
-            i.target = self; i.representedObject = action; i.state = on ? .on : .off
+            i.target = self; i.representedObject = action; i.state = on ? .on : .off; i.image = icon(symbol)
             to.addItem(i)
         }
-        func sub(_ title: String) -> NSMenu {
+        @discardableResult
+        func toggle(_ title: String, _ symbol: String, on: Bool, in parent: NSMenu? = nil, _ flip: @escaping () -> Bool) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let row = ToggleRow(title, symbol, on: on, flip: flip)
+            i.view = row; i.target = row; i.action = #selector(ToggleRow.press); (parent ?? menu).addItem(i)  // an action keeps the row enabled, so it highlights
+            return i
+        }
+        func sub(_ title: String, _ symbol: String) -> NSMenu {
             let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""), m = NSMenu()
-            i.submenu = m; menu.addItem(i); return m
+            i.submenu = m; i.image = icon(symbol); menu.addItem(i); return m
         }
         if phase == .idle {
-            add("Start pomodoro", menu) { self.run("work") }
+            add("Start pomodoro", menu, "play") { self.run("work") }
         } else {
-            add(paused == nil ? "Pause (\(clock))" : "Resume (\(clock))", menu) { self.run("pause") }
-            add("Stop timer", menu) { self.run("stop") }
+            add(paused == nil ? "Pause (\(clock))" : "Resume (\(clock))", menu, paused == nil ? "pause" : "play") { self.run("pause") }
+            add("Stop timer", menu, "stop") { self.run("stop") }
         }
-        let len = sub("Length")
+        let len = sub("Length", "alarm")
         for (w, r) in [(45, 15), (25, 5), (50, 10)] {
             add("\(w) min work, \(r) min break", len, on: workMin == w) { self.store.set(w, forKey: "work"); self.store.set(r, forKey: "rest") }
         }
-        add("Test alert in 10 seconds", menu) {
+        // Healthy breaks: its own submenu, with the main switch first and the list under it.
+        let breaks = sub("Healthy breaks", "heart"), healthy = store.bool(forKey: "healthy")
+        var breakRows: [NSMenuItem] = []
+        toggle("Healthy breaks", "heart", on: healthy, in: breaks) {
+            let v = !self.store.bool(forKey: "healthy"); self.store.set(v, forKey: "healthy")
+            breakRows.forEach { $0.isHidden = !v }; return v
+        }
+        breaks.addItem(.separator())
+        breakRows = [breaks.items.last!] + ideas.map { idea in
+            toggle(idea.name, idea.symbol, on: !skipped.contains(idea.name), in: breaks) {
+                var off = self.skipped
+                if off.contains(idea.name) { off.removeAll { $0 == idea.name } } else { off.append(idea.name) }
+                self.store.set(off, forKey: "skip"); return !off.contains(idea.name)
+            }
+        }
+        breakRows.forEach { $0.isHidden = !healthy }
+        add("Test alert in 10 seconds", menu, "bell") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                self.notify(Alert(title: "Meow! Just a test", text: "This is how I'll get your attention.", buttons: [.init(label: "Got it", cmd: "dismiss")]))
+                self.notify(Alert(title: "Meow! Just a test", text: "This is how I'll\nget your attention.", buttons: [.init(label: "Got it", cmd: "dismiss")]))
             }
         }
         menu.addItem(.separator())
-        let sz = sub("Cat size")
+        let sz = sub("Cat size", "arrow.up.left.and.arrow.down.right")
         for (name, w) in [("Small", 110.0), ("Medium", 150.0), ("Large", 210.0)] {
             add(name, sz, on: store.double(forKey: "cat") == w) { self.store.set(w, forKey: "cat"); self.place(self.seat) }
         }
-        add("Sound", menu, on: store.bool(forKey: "sound")) { self.store.set(!self.store.bool(forKey: "sound"), forKey: "sound") }
+        toggle("Sound", "speaker.wave.2", on: store.bool(forKey: "sound")) { let v = !self.store.bool(forKey: "sound"); self.store.set(v, forKey: "sound"); return v }
         let login = SMAppService.mainApp
-        add("Open at login", menu, on: login.status == .enabled) {
+        toggle("Open at login", "laptopcomputer", on: login.status == .enabled) {
             do { if login.status == .enabled { try login.unregister() } else { try login.register() } }
             catch { NSSound.beep(); NSLog("login item: \(error)") }
+            return login.status == .enabled
         }
         menu.addItem(.separator())
-        add("Quit", menu) { NSApp.terminate(nil) }
+        add("Quit", menu, "rectangle.portrait.and.arrow.right") { NSApp.terminate(nil) }
     }
     @objc func pickItem(_ i: NSMenuItem) { (i.representedObject as? () -> Void)?() }
 }
