@@ -15,8 +15,9 @@ A black cat that lives on your Mac desktop and keeps you focused. It is a pomodo
 - Tells you when time is up, and waits for your answer.
 - Lies down and falls asleep on your break.
 - Hunts your cursor when it comes close, and naps when nothing happens.
+- Purrs when you click it (a real cat), and plays a soft harp when time is up.
 
-Click the cat to start, pause or stop. Drag it anywhere. Right-click it (or use the icon in the menu bar) to change the timer to 25/5 or 50/10, the cat size, the sound, or to open it at login.
+Click the cat to start, pause or stop: while the timer runs, its bubble has a round button on each side. Drag it anywhere. Right-click it (or use the icon in the menu bar) to change the timer to 25/5 or 50/10, the cat size, or to switch the sounds or opening at login on and off.
 
 Turn on **Healthy breaks** in its submenu, and the cat gives you one small thing to do on each break: a plank, crunches, a glass of water, jump rope, squats, a stretch, eye exercises or fresh air. Each one has its own switch.
 
