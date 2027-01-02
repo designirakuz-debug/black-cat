@@ -4,6 +4,10 @@
 
 A black cat that lives on your Mac desktop and keeps you focused. It is a pomodoro timer: 45 minutes of work, 15 minutes of rest. Free.
 
+<a href="https://github.com/designirakuz-debug/black-cat/releases/latest"><img src="docs/download.png" width="228" alt="Download for Mac"></a>
+
+Needs macOS 13 or later. Works on both Intel and Apple Silicon Macs. First time? See [how to install](#install).
+
 | | |
 |---|---|
 | ![It wakes up the first time you open it](docs/loader.png) | ![Click the cat to start](docs/start.png) |
@@ -26,8 +30,6 @@ Turn on **Healthy breaks** in its submenu, and the cat gives you one small thing
 No account and no tracking. It works offline.
 
 ## Install
-
-Needs macOS 13 or later.
 
 1. Download the `.dmg` from [Releases](../../releases/latest), open it and drag **Black Cat** into **Applications**.
 2. Open Black Cat from Applications. Your Mac will say it can't check the app. Close the message, and do not move the app to Trash.
