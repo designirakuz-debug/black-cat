@@ -22,7 +22,8 @@
   .bubble p{margin-top:2px;white-space:pre-line;line-height:1.35;color:var(--text-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .btns{display:flex;flex-wrap:wrap;gap:var(--space-075);margin-top:10px;position:relative;z-index:1}
   button{font:400 12px/1 Inter,system-ui,sans-serif;height:28px;padding:0 10px;border:0;border-radius:var(--radius-full);background:var(--bg-base);color:var(--text-primary);white-space:nowrap}
-  .btns button:only-child{flex:1}   /* a single button fills the bubble */
+  .btns button{flex:1 1 0}   /* buttons fill the bubble, in equal widths */
+  .alert .btns button:not(:only-child){flex:none}   /* alerts keep their own layout */
   button.main{background:var(--surface-dark);color:var(--text-on-dark);font-weight:600}
   button:active{transform:scale(.96)}
   button.hover{background-image:linear-gradient(#0000001a,#0000001a)}
@@ -44,9 +45,17 @@
   .alert p{font-size:14px;line-height:1.5}
   .alert .btns{margin-top:12px}
   .alert button{height:36px;font-size:14px;padding:0 14px}
+  /* The very first launch: a card in the middle of the screen, where the cat wakes up */
+  .loader{position:absolute;left:calc(50% - 135px);bottom:40px;width:270px;height:250px;padding-top:155px;border-radius:var(--radius-xl);background:var(--bg-white);box-shadow:0 12px 32px #00000040,0 0 0 1px #0000000f;text-align:center;font-size:14px;font-weight:600;opacity:0;visibility:hidden;transform:scale(.94);transition:opacity .25s,transform .25s,visibility 0s .25s}
+  .loader.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+  .loader.awake{padding-top:165px;transition:padding-top .35s cubic-bezier(.2,.8,.2,1),opacity .25s,transform .25s,visibility 0s .25s}   /* the sitting cat is taller: everything moves down with it */
+  .loader i{display:block;width:150px;height:6px;margin:12px auto 0;border-radius:3px;background:var(--bg-base);overflow:hidden}
+  .loader i::after{content:"";display:block;height:100%;border-radius:3px;background:var(--surface-dark);transform:translateX(-100%)}
+  .loader.on i::after{transform:none;transition:transform 2.1s cubic-bezier(.3,.1,.3,1)}
 </style></head><body>
 <div class="bubble" id="bubble"><h1 id="title"></h1><p id="text"></p><div class="btns" id="btns"></div></div>
 <div class="pill" id="pill"><i></i><span id="time"></span></div>
+<div class="loader" id="loader"><span id="loaderText"></span><i></i></div>
 <svg class="cat" id="cat" viewBox="-110 -160 220 200" aria-hidden="true"><g id="cat-rig"><g id="cat-poses"></g><g id="cat-fx" font-family="Arial, sans-serif" font-weight="700"></g></g></svg>
 <script>
   // The cat is drawn 30 times a second instead of 60-120: enough for the eye, easier on the battery.
@@ -120,6 +129,30 @@
     if (b.alert) timers = [0, 1500, 3000].map(d => setTimeout(hop, d));
   }
   function hideBubble() { timers.forEach(clearTimeout); $('bubble').classList.remove('on'); }
+
+  // Launch. The first time the cat wakes up in the loader and jumps to its corner (the app moves the window);
+  // after that it just jumps out from below, and sinks back under the windows when its bubble closes.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let catW = '150px';
+  function loader() {
+    svg.style.transition = 'none'; root.setProperty('--lift', '149px');
+    catW = root.getPropertyValue('--cat-w'); root.setProperty('--cat-w', '150px');   // the card fits the medium cat
+    cat.pose('sleep'); $('loaderText').textContent = 'Waking up the cat…'; $('loader').classList.add('on');
+    setTimeout(() => cat.pose(null), 1500);
+    setTimeout(() => {
+      svg.style.transition = ''; root.setProperty('--lift', '139px');
+      $('loader').classList.add('awake'); $('loaderText').textContent = 'Ready!';
+    }, 2300);
+  }
+  function jump(ms) { if (still) return; cat.pose('jump'); setTimeout(() => cat.pose(null), ms); }
+  function leaveLoader(ms) { svg.style.transition = ''; root.setProperty('--lift', '0px'); root.setProperty('--cat-w', catW); $('loader').classList.remove('on'); jump(ms); }
+  function rise() {
+    if (still) return;
+    jump(600); svg.animate([{ transform: 'translateY(115%)', easing: 'ease-out' }, { transform: 'translateY(-28%)', offset: .6, easing: 'ease-in' }, { transform: 'none' }], 600);
+  }
+  function sink() {   // stays down for a moment, while the window goes back under the others
+    svg.animate([{ transform: 'none', easing: 'ease-in' }, { transform: 'translateY(115%)', offset: .5 }, { transform: 'translateY(115%)' }], still ? 1 : 700);
+  }
 
   send({ ready: true });
 </script></body></html>

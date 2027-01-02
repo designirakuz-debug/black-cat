@@ -97,6 +97,10 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         panel.contentView = web
         applyLevel()
         restorePosition()
+        // Opened by macOS at login: nobody is waiting for the cat, so it takes its place quietly.
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        atLogin = e?.eventID == kAEOpenApplication && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        if !atLogin { panel.alphaValue = 0 }   // no flash in the corner before the launch animation
 
         let page = Bundle.main.resourceURL!.appendingPathComponent("web/index.html")
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -109,7 +113,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         status.menu = menu
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.restorePosition()
+            if self?.loading == false { self?.restorePosition() }
         }
         // A click outside closes the bubble. An alert stays until you pick an action.
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.clickedOutside() }
@@ -124,11 +128,83 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         web.evaluateJavaScript("\(fn)(...\(s)); 0")
     }
 
+    // MARK: greeting (so that opening the app is always noticed)
+
+    var atLogin = false, loading = false, greeting = false
+
+    func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+
+    func launched() {
+        if atLogin { return }
+        if phase == .idle, !store.bool(forKey: "welcomed") { wakeUp() } else { greet() }
+        after(0.1) { self.panel.alphaValue = 1 }
+    }
+
+    /// Opening the app again while it runs: the cat comes out.
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { greet(); return false }
+
+    /// The very first launch: the cat wakes up in the middle of the screen, then jumps to its corner, so you see where it lives.
+    func wakeUp() {
+        loading = true
+        let corner = panel.frame.origin, m = NSEvent.mouseLocation
+        if let f = (NSScreen.screens.first { $0.frame.contains(m) } ?? NSScreen.main)?.frame {
+            panel.setFrameOrigin(NSPoint(x: f.midX - size.width / 2, y: f.midY - 165))   // 165: the middle of the card
+        }
+        applyLevel()
+        js("loader")
+        after(2.8) {
+            let flight = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.01 : 0.8
+            self.js("leaveLoader", flight * 1000)
+            self.fly(to: corner, seconds: flight) {
+                self.loading = false; self.greeting = true
+                self.store.set(true, forKey: "welcomed")
+                self.place(self.seat); self.applyLevel()
+                self.after(0.3) { self.hello() }
+            }
+        }
+    }
+
+    func fly(to end: NSPoint, seconds: Double, then done: @escaping () -> Void) {
+        let a = panel.frame.origin, began = Date()
+        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] t in
+            guard let self else { return t.invalidate() }
+            let p = min(1, Date().timeIntervalSince(began) / seconds)
+            self.panel.setFrameOrigin(NSPoint(x: a.x + (end.x - a.x) * p, y: a.y + (end.y - a.y) * p + 440 * p * (1 - p)))
+            if p == 1 { t.invalidate(); done() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+    }
+
+    /// Every other launch: the cat jumps out above the windows and says hello. An alert is above everything already.
+    func greet() {
+        guard ready, !loading, !greeting, current == nil else { return }
+        greeting = true
+        if phase != .work { js("rise") }
+        after(0.05) { self.applyLevel() }
+        after(0.85) { self.hello() }
+    }
+    func hello() {
+        guard greeting, current == nil, !panelOpen else { return }
+        guard phase == .idle else { return openPanel() }
+        panelOpen = true
+        show(Alert(title: "Hi! I live here.", text: "Click me when you want to focus.",
+                   buttons: [.init(label: "Start \(workMin) min", cmd: "work"), .init(label: "Later", cmd: "dismiss")]), alert: false)
+    }
+
+    func closePanel() {
+        panelOpen = false; js("hideBubble")
+        guard greeting else { return }
+        greeting = false
+        if phase == .work { return applyLevel() }
+        js("sink")
+        after(0.45) { self.applyLevel() }
+    }
+
     // MARK: window
 
-    /// The cat normally lives on the desktop, under windows. During work it stays above windows. During an alert it is above everything, even full-screen video.
+    /// The cat normally lives on the desktop, under windows. During work it stays above windows. When the app is opened, the cat also comes above windows to say hello. During an alert it is above everything, even full-screen video.
     func applyLevel() {
-        panel.level = current != nil ? .screenSaver : phase == .work ? .statusBar : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        panel.level = current != nil ? .screenSaver : phase == .work || greeting || loading ? .statusBar : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]   // do not change on the fly: the window may then fail to appear over full-screen video
         panel.orderFrontRegardless()
     }
@@ -160,6 +236,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     var drag: (start: NSPoint, seat: NSPoint, moved: Bool)?
 
     func trackMouse() {
+        if loading { return }
         let m = NSEvent.mouseLocation
         if var d = drag {
             if NSEvent.pressedMouseButtons & 1 == 1 {
@@ -183,7 +260,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
 
     func userContentController(_ c: WKUserContentController, didReceive msg: WKScriptMessage) {
         guard let b = msg.body as? [String: Any] else { return }
-        if b["ready"] != nil { ready = true; place(seat); pushTimer() }
+        if b["ready"] != nil { ready = true; place(seat); pushTimer(); launched() }
         if let hot = b["hot"] as? Bool { panel.ignoresMouseEvents = !hot }
         if b["down"] != nil { drag = (NSEvent.mouseLocation, seat, false) }
         if b["menu"] != nil {
@@ -213,7 +290,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
             return
         }
         let a = queue.removeFirst()
-        current = a; panelOpen = false; shownAt = Date(); rings = 1
+        current = a; panelOpen = false; greeting = false; shownAt = Date(); rings = 1
         // The cat comes to the screen the cursor is on.
         let m = NSEvent.mouseLocation
         if home == nil, let s = NSScreen.screens.first(where: { $0.frame.contains(m) }), !s.frame.contains(NSPoint(x: seat.x, y: seat.y + 1)) {
@@ -331,14 +408,14 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     /// A real cat's purr (web/purr.m4a: Big Sound Bank #0436, CC0), played when you click the cat.
     lazy var purr = Bundle.main.url(forResource: "purr", withExtension: "m4a", subdirectory: "web").flatMap { NSSound(contentsOf: $0, byReference: true) }
     func togglePanel() {
-        if panelOpen { panelOpen = false; js("hideBubble") } else {
+        if panelOpen { closePanel() } else {
             openPanel()
             if panelOpen && store.bool(forKey: "sound") { purr?.stop(); purr?.play() }
         }
     }
     func clickedOutside() {
         guard panelOpen, current == nil else { return }
-        panelOpen = false; js("hideBubble")
+        closePanel()
     }
     func openPanel() {
         guard current == nil else { return }
@@ -365,7 +442,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
         }
         saveTimer()
         pushTimer()
-        if current != nil { nextAlert() } else { panelOpen = false; js("hideBubble") }
+        if current != nil { nextAlert() } else { closePanel() }
     }
 
     // MARK: menu (right-click the cat, or the menu bar icon)

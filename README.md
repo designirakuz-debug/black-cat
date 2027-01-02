@@ -11,6 +11,7 @@ A black cat that lives on your Mac desktop and keeps you focused. It is a pomodo
 
 ## What it does
 
+- Says hello when you open it. The first time it wakes up in the middle of your screen and jumps to its corner, so you know where it lives. Lost it under your windows? Open Black Cat again and it comes out.
 - Reads a book while you work, with the timer under its paws. It stays on top of your windows then, so drag it wherever it is not in the way.
 - Tells you when time is up, and waits for your answer.
 - Lies down and falls asleep on your break.

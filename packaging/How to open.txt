@@ -11,6 +11,8 @@ You only do this once.
 Why the message? This is a small free app, and it is not notarized
 by Apple. Only open it if you trust where you got it.
 
-The cat sits at the bottom right of your desktop, under your windows.
+The cat wakes up in the middle of the screen, then jumps to its corner at
+the bottom right of your desktop, under your windows. Can't see it? Open
+Black Cat again and it comes out.
 While the timer runs, it stays on top of your windows: drag it wherever
 it is not in the way. Click the cat to start. Right-click it for settings.

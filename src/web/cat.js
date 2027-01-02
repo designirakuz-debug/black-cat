@@ -200,7 +200,7 @@
     const puffs = [0, 1, 2, 3].map(() => el("path", { stroke: INK, "stroke-width": 2.2, "stroke-linecap": "round", fill: "none", opacity: 0 }, fxG));
     const speed = [0, 1, 2].map(() => el("path", { stroke: INK, "stroke-width": 2, "stroke-linecap": "round", fill: "none", opacity: 0 }, fxG));
     const heart = el("path", { d: "M0,4 C-8,-2 -8,-9 -3.5,-9 C-1.5,-9 0,-7.5 0,-6 C0,-7.5 1.5,-9 3.5,-9 C8,-9 8,-2 0,4Z", fill: "#e63946", opacity: 0 }, fxG);
-    const state = { mouse: null, lastMove: 0, clicked: false, work: null, paused: false };
+    const state = { mouse: null, lastMove: 0, clicked: false, work: null, paused: false, pose: null };
     let seed = 7;
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const sx = new Spring(1, 260, 17), sy = new Spring(1, 260, 17);
@@ -236,6 +236,7 @@
       ears[1].v += (150 + rnd() * 80) * s;
     };
     function want(t, m) {
+      if (state.pose) return { pose: state.pose, flip: 1 };
       if (state.work) return { pose: state.work, flip: 1 };
       const still = t - state.lastMove;
       const hold = T.cur === "hunt" ? 30 : 0, holdN = T.cur === "stand" || T.cur === "hunt" ? 40 : 0;
@@ -457,7 +458,7 @@
     }
     const now = () => performance.now() / 1e3;
     function snap() {
-      show(state.work || "sit", 1);
+      show(state.pose || state.work || "sit", 1);
       update(0, 1 / 60);
     }
     addEventListener("pointermove", (e) => {
@@ -479,6 +480,17 @@
         state.paused = paused;
         state.lastMove = now();
         if (reduce) snap();
+      },
+      /* the launch: hold one pose at once (asleep, in the air); null lets the cat decide again */
+      pose(p) {
+        state.pose = p;
+        state.lastMove = now();
+        if (reduce) snap();
+        else if (p) {
+          show(p, 1);
+          T.phase = "idle";
+          T.waking = -1;
+        }
       }
     };
     show("sit", 1);
