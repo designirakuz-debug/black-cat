@@ -179,7 +179,7 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
     func greet() {
         guard ready, !loading, !greeting, current == nil else { return }
         greeting = true
-        if phase != .work { js("rise") }
+        if phase != .work { js(panel.alphaValue == 1 && !covered ? "hop" : "rise") }   // already in sight: a hop is enough
         after(0.05) { self.applyLevel() }
         after(0.85) { self.hello() }
     }
@@ -191,11 +191,26 @@ final class Cat: NSObject, NSApplicationDelegate, WKScriptMessageHandler, NSMenu
                    buttons: [.init(label: "Start \(workMin) min", cmd: "work"), .init(label: "Later", cmd: "dismiss")]), alert: false)
     }
 
+    /// Do windows hide the cat's place on the desktop? Nine points of the cat against the frames of ordinary windows; this needs no permission.
+    var covered: Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let frames = list.compactMap { i -> CGRect? in
+            guard i[kCGWindowLayer as String] as? Int == 0, (i[kCGWindowAlpha as String] as? Double ?? 1) > 0.5,
+                  let b = i[kCGWindowBounds as String] as? NSDictionary else { return nil }
+            return CGRect(dictionaryRepresentation: b)
+        }
+        let w = store.double(forKey: "cat"), top = NSScreen.screens.first?.frame.maxY ?? 0   // window lists count y from the top
+        return [-0.3, 0, 0.3].allSatisfy { dx in [0.1, 0.35, 0.6].allSatisfy { dy in
+            frames.contains { $0.contains(CGPoint(x: seat.x + w * dx, y: top - seat.y - w * dy)) }
+        } }
+    }
+
     func closePanel() {
         panelOpen = false; js("hideBubble")
         guard greeting else { return }
         greeting = false
         if phase == .work { return applyLevel() }
+        guard covered else { return applyLevel() }   // nothing to hide under: the cat just stays where it sits
         js("sink")
         after(0.45) { self.applyLevel() }
     }
