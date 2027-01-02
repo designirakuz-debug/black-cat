@@ -6,7 +6,8 @@ A black cat that lives on your Mac desktop and keeps you focused. It is a pomodo
 
 | | |
 |---|---|
-| ![Click the cat to start](docs/start.png) | ![It reads while you work](docs/focus.png) |
+| ![It wakes up the first time you open it](docs/loader.png) | ![Click the cat to start](docs/start.png) |
+| ![It reads while you work](docs/focus.png) | ![Click it again to pause or stop](docs/controls.png) |
 | ![It tells you when time is up](docs/alert.png) | ![It rests on your break](docs/break.png) |
 
 ## What it does
